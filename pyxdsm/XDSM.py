@@ -73,6 +73,8 @@ tex_template = r"""
 \PreviewEnvironment{{tikzpicture}}
 \setlength{{\PreviewBorder}}{{5pt}}
 
+\tikzset{{font=\Large\sffamily}}
+
 \begin{{document}}
 
 \input{{"{tikzpicture_path}"}}
@@ -90,7 +92,9 @@ def chunk_label(label, n_chunks):
 def _parse_label(label, label_width=None):
     if isinstance(label, (tuple, list)):
         if label_width is None:
-            return r"$\begin{array}{c}" + r" \\ ".join(label) + r"\end{array}$"
+            # return r"$\begin{array}{c}" + r" \\ ".join(label) + r"\end{array}$"
+            wrapped = [f"${s}$" for s in label]
+            return r" \\".join(wrapped)
         else:
             labels = []
             for chunk in chunk_label(label, label_width):
@@ -113,7 +117,10 @@ def _label_to_spec(label, spec):
 System = namedtuple("System", "node_name style label stack faded label_width spec_name")
 Input = namedtuple("Input", "node_name label label_width style stack faded")
 Output = namedtuple("Output", "node_name label label_width style stack faded side")
-Connection = namedtuple("Connection", "src target label label_width style stack faded src_faded target_faded")
+Connection = namedtuple(
+    "Connection",
+    "src target label label_width style stack faded src_faded target_faded",
+)
 Process = namedtuple("Process", "systems arrow faded")
 
 
@@ -152,9 +159,16 @@ class XDSM:
             elif isinstance(optional_latex_packages, list):
                 self.optional_packages = optional_latex_packages
             else:
-                raise ValueError("optional_latex_packages must be a string or a list of strings")
+                raise ValueError(
+                    "optional_latex_packages must be a string or a list of strings"
+                )
 
-        self.auto_fade = {"inputs": "none", "outputs": "none", "connections": "none", "processes": "none"}
+        self.auto_fade = {
+            "inputs": "none",
+            "outputs": "none",
+            "connections": "none",
+            "processes": "none",
+        }
         fade_options = ["all", "connected", "none"]
         if auto_fade is not None:
             if any([key not in self.auto_fade for key in auto_fade.keys()]):
@@ -225,7 +239,9 @@ class XDSM:
         sys = System(node_name, style, label, stack, faded, label_width, spec_name)
         self.systems.append(sys)
 
-    def add_input(self, name, label, label_width=None, style="DataIO", stack=False, faded=False):
+    def add_input(
+        self, name, label, label_width=None, style="DataIO", stack=False, faded=False
+    ):
         r"""
         Add an input, which will appear in the top row of the diagram.
 
@@ -261,12 +277,25 @@ class XDSM:
         for s in self.systems:
             sys_faded[s.node_name] = s.faded
         if (self.auto_fade["inputs"] == "all") or (
-            self.auto_fade["inputs"] == "connected" and name in sys_faded and sys_faded[name]
+            self.auto_fade["inputs"] == "connected"
+            and name in sys_faded
+            and sys_faded[name]
         ):
             faded = True
-        self.ins[name] = Input("output_" + name, label, label_width, style, stack, faded)
+        self.ins[name] = Input(
+            "output_" + name, label, label_width, style, stack, faded
+        )
 
-    def add_output(self, name, label, label_width=None, style="DataIO", stack=False, faded=False, side="left"):
+    def add_output(
+        self,
+        name,
+        label,
+        label_width=None,
+        style="DataIO",
+        stack=False,
+        faded=False,
+        side="left",
+    ):
         r"""
         Add an output, which will appear in the left or right-most column of the diagram.
 
@@ -306,15 +335,23 @@ class XDSM:
         for s in self.systems:
             sys_faded[s.node_name] = s.faded
         if (self.auto_fade["outputs"] == "all") or (
-            self.auto_fade["outputs"] == "connected" and name in sys_faded and sys_faded[name]
+            self.auto_fade["outputs"] == "connected"
+            and name in sys_faded
+            and sys_faded[name]
         ):
             faded = True
         if side == "left":
-            self.left_outs[name] = Output("left_output_" + name, label, label_width, style, stack, faded, side)
+            self.left_outs[name] = Output(
+                "left_output_" + name, label, label_width, style, stack, faded, side
+            )
         elif side == "right":
-            self.right_outs[name] = Output("right_output_" + name, label, label_width, style, stack, faded, side)
+            self.right_outs[name] = Output(
+                "right_output_" + name, label, label_width, style, stack, faded, side
+            )
         else:
-            raise ValueError("The option 'side' must be given as either 'left' or 'right'!")
+            raise ValueError(
+                "The option 'side' must be given as either 'left' or 'right'!"
+            )
 
     def connect(
         self,
@@ -376,13 +413,28 @@ class XDSM:
         targetFaded = target in sys_faded and sys_faded[target]
         if (
             allFaded
-            or (self.auto_fade["connections"] == "connected" and (srcFaded and targetFaded))
+            or (
+                self.auto_fade["connections"] == "connected"
+                and (srcFaded and targetFaded)
+            )
             or (self.auto_fade["connections"] == "incoming" and targetFaded)
             or (self.auto_fade["connections"] == "outgoing" and srcFaded)
         ):
             faded = True
 
-        self.connections.append(Connection(src, target, label, label_width, style, stack, faded, srcFaded, targetFaded))
+        self.connections.append(
+            Connection(
+                src,
+                target,
+                label,
+                label_width,
+                style,
+                stack,
+                faded,
+                srcFaded,
+                targetFaded,
+            )
+        )
 
     def add_process(self, systems, arrow=True, faded=False):
         """
@@ -448,7 +500,9 @@ class XDSM:
                 style += ",faded"
 
             label = _parse_label(comp.label, comp.label_width)
-            node = node_str.format(style=style, node_name=comp.node_name, node_label=label)
+            node = node_str.format(
+                style=style, node_name=comp.node_name, node_label=label
+            )
             grid[i_row, j_col] = node
 
             row_idx_map[comp.node_name] = i_row
@@ -488,7 +542,9 @@ class XDSM:
             loc = (i_row, 0)
 
             label = _parse_label(out.label, out.label_width)
-            node = node_str.format(style=style, node_name=out.node_name, node_label=label)
+            node = node_str.format(
+                style=style, node_name=out.node_name, node_label=label
+            )
 
             grid[loc] = node
 
@@ -503,7 +559,9 @@ class XDSM:
             i_row = row_idx_map[comp_name]
             loc = (i_row, -1)
             label = _parse_label(out.label, out.label_width)
-            node = node_str.format(style=style, node_name=out.node_name, node_label=label)
+            node = node_str.format(
+                style=style, node_name=out.node_name, node_label=label
+            )
 
             grid[loc] = node
 
@@ -518,8 +576,11 @@ class XDSM:
 
             j_col = col_idx_map[comp_name]
             loc = (0, j_col)
-            label = _parse_label(inp.label, label_width=inp.label_width)
-            node = node_str.format(style=style, node_name=inp.node_name, node_label=label)
+            # label = _parse_label(inp.label, label_width=inp.label_width)
+            label = "$" + r",\, ".join(inp.label) + "$"
+            node = node_str.format(
+                style=style, node_name=inp.node_name, node_label=label
+            )
 
             grid[loc] = node
 
@@ -544,29 +605,43 @@ class XDSM:
                 v_edge_style += ",faded"
             od_node_name = "{}-{}".format(conn.src, conn.target)
 
-            h_edges.append(edge_format_string.format(start=conn.src, end=od_node_name, style=h_edge_style))
-            v_edges.append(edge_format_string.format(start=od_node_name, end=conn.target, style=v_edge_style))
+            h_edges.append(
+                edge_format_string.format(
+                    start=conn.src, end=od_node_name, style=h_edge_style
+                )
+            )
+            v_edges.append(
+                edge_format_string.format(
+                    start=od_node_name, end=conn.target, style=v_edge_style
+                )
+            )
 
         for comp_name, out in self.left_outs.items():
             style = "DataLine"
             if out.faded:
                 style += ",faded"
             node_name = out.node_name
-            h_edges.append(edge_format_string.format(start=comp_name, end=node_name, style=style))
+            h_edges.append(
+                edge_format_string.format(start=comp_name, end=node_name, style=style)
+            )
 
         for comp_name, out in self.right_outs.items():
             style = "DataLine"
             if out.faded:
                 style += ",faded"
             node_name = out.node_name
-            h_edges.append(edge_format_string.format(start=comp_name, end=node_name, style=style))
+            h_edges.append(
+                edge_format_string.format(start=comp_name, end=node_name, style=style)
+            )
 
         for comp_name, inp in self.ins.items():
             style = "DataLine"
             if inp.faded:
                 style += ",faded"
             node_name = inp.node_name
-            v_edges.append(edge_format_string.format(start=comp_name, end=node_name, style=style))
+            v_edges.append(
+                edge_format_string.format(start=comp_name, end=node_name, style=style)
+            )
 
         h_edges = sorted(h_edges, key=lambda s: "faded" in s)
         v_edges = sorted(v_edges, key=lambda s: "faded" in s)
@@ -593,7 +668,9 @@ class XDSM:
             for i, sys in enumerate(proc.systems):
                 if sys not in sys_names and sys not in output_names:
                     raise ValueError(
-                        'process includes a system named "{}" but no system with that name exists.'.format(sys)
+                        'process includes a system named "{}" but no system with that name exists.'.format(
+                            sys
+                        )
                     )
                 if sys in output_names and i == 0:
                     start_tip = True
